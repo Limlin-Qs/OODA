@@ -5,7 +5,7 @@ test('administrator can register a device and change lifecycle with a reason', a
   await page.context().addCookies([{
     name: 'sharework_session',
     value: process.env.E2E_ADMIN_SESSION_TOKEN ?? '',
-    url: 'http://127.0.0.1:5173',
+    url: 'http://127.0.0.1:5273',
     httpOnly: true,
     sameSite: 'Lax',
   }])

@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 
 const serverPort = '3101'
+// 不用 vite 默认的 5173，避免与本机其他项目的 dev server 撞端口
+const webPort = '5273'
 const databaseUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL
 let testPool
 let sessionToken = ''
@@ -77,8 +79,12 @@ const server = spawn(process.execPath, ['server-dist/server/src/main.js'], {
   env: { ...process.env, DATABASE_URL: databaseUrl ?? process.env.DATABASE_URL ?? '', HOST: '127.0.0.1', PORT: serverPort },
   stdio: 'inherit',
 })
-const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '5173', '--strictPort'], {
+const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', webPort, '--strictPort'], {
   stdio: 'inherit',
+})
+let webExited = false
+web.on('exit', () => {
+  webExited = true
 })
 
 async function waitForServer() {
@@ -95,14 +101,22 @@ async function waitForServer() {
 }
 
 async function waitForWeb() {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+  // 校验经 preview 代理的 /healthz，确认连上的是本项目的 API，
+  // 而不是碰巧占用同一端口的其他 dev server
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (webExited) {
+      throw new Error(`Frontend preview exited early — is port ${webPort} already in use?`)
+    }
     try {
-      const response = await fetch('http://127.0.0.1:5173/')
-      if (response.ok) return
+      const response = await fetch(`http://127.0.0.1:${webPort}/healthz`)
+      if (response.ok) {
+        const body = await response.json()
+        if (body?.status === 'ok') return
+      }
     } catch {
       // The preview may still be starting.
     }
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise((resolve) => setTimeout(resolve, 200))
   }
   throw new Error('Frontend preview did not start before E2E tests began.')
 }

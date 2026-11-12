@@ -5,7 +5,7 @@ test('authenticated member can borrow, return and reserve through the real UI', 
   await page.context().addCookies([{
     name: 'sharework_session',
     value: process.env.E2E_SESSION_TOKEN ?? '',
-    url: 'http://127.0.0.1:5173',
+    url: 'http://127.0.0.1:5273',
     httpOnly: true,
     sameSite: 'Lax',
   }])

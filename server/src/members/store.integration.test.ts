@@ -100,16 +100,19 @@ describe('member administration', () => {
   })
 
   it('refuses to demote or deactivate the last active administrator', async () => {
-    const actor = await createMember('admin')
+    const actor = await createMember('member')
     const lastAdmin = await createMember('admin')
-    // 让 actor 成为普通成员，lastAdmin 成为唯一启用管理员
-    await pool.query(`UPDATE members SET role = 'member' WHERE id = $1`, [actor.id])
+    // 直接 SQL 绕过守卫，把其余管理员全部降为成员，使 lastAdmin 成为唯一启用管理员
+    await pool.query(
+      `UPDATE members SET role = 'member' WHERE role = 'admin' AND id <> $1`,
+      [lastAdmin.id],
+    )
 
     await expect(
       withTransaction(pool, (client) =>
         updateMember(
           client,
-          { ...actor, role: 'member' },
+          actor,
           lastAdmin.id,
           { role: 'member' },
           '降级最后一名管理员',
