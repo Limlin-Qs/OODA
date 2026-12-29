@@ -1,22 +1,22 @@
-# AGENTS.md — sharework_project
+# AGENTS.md — ooda
 
 本文档约束在本仓库工作的 AI 代理与人类协作者。它记录工程事实、架构边界和工作规则；产品需求以 [PRD](docs/PRD.md) 为准，任务与验收状态以 [TASKS.md](TASKS.md) 为准，架构决策以 [docs/adr/](docs/adr/README.md) 为准。文档与代码冲突时按 §3 处理。
 
-> 最近核对：2026-11-12。lint、build、38 项单测、37 项真实 PostgreSQL 集成测试、3 项 Playwright E2E 全部复跑通过（含 P1-013 成员管理覆盖）。P1-013 完成应用内成员管理、管理员引导（`BOOTSTRAP_ADMIN_SUBJECTS`）、E2E 端口约定修复与前端 UI 简化重构，详见 TASKS.md。
+> 最近核对：2026-12-29。lint、build、38 项单测、37 项真实 PostgreSQL 集成测试、3 项 Playwright E2E 全部复跑通过；迁移 0000–0007 在独立验收库 `ooda_it_20261229` 与 `ooda_e2e_20261229` 执行成功。真实浏览器登录/退出/重登、重叠预约 `409 conflict` 拒绝和管理工作台抽验通过。P1-011、P1-012、P1-013 仍为 `REVIEW`，待人工发布验收和生产配置确认，详见 TASKS.md。
 
 ## 1. 当前事实（以代码为准）
 
 | 维度 | 仓库现状 |
 | --- | --- |
 | 产品 | 创新工作室物资共享系统 Phase 1 MVP：设备台账、成员与角色、借出/归还、预约与冲突拒绝、逾期站内提醒、只追加审计，含成员与管理员 Web 界面 |
-| 阶段 | MVP 功能已实现并通过自动化验证；P1-011 系统验收与 P1-012 前端交互改进处于 `REVIEW`（人工验收、生产配置未完成）。判定为 **MVP 完成、发布验收中**：不是原型，也不是已上线运行的生产系统 |
+| 阶段 | MVP 功能已实现并通过自动化验证；P1-011 系统验收、P1-012 前端交互改进与 P1-013 成员管理处于 `REVIEW`（人工验收、生产配置未完成）。判定为 **MVP 完成、发布验收中**：不是原型，也不是已上线运行的生产系统 |
 | 规划规模 | 设备 50–300 件、用户 20–100 人。这是 PRD 规划范围，不是实测流量、容量承诺或 SLA |
 | 前端 | React 19 + TypeScript + Vite 8，`src/` 含设备目录/详情、成员记录、管理员工作台和 `src/api.ts` 真实 API 客户端；无路由库、无状态管理库 |
 | 服务端 | Fastify 5 + TypeScript 模块化单体（`server/src/`：app、auth、domain、devices、borrows、reservations、audit、notifications）；`/healthz`；进程内逾期提醒 worker（60 秒周期，`FOR UPDATE SKIP LOCKED` 认领） |
 | 数据 | PostgreSQL + `server/migrations/` 版本化 SQL（0000–0007）：外键、CHECK、唯一索引、预约区间 GiST 排斥约束、审计只追加触发器、幂等键表；`npm run migrate` 使用版本表 + advisory lock，可重复执行 |
 | 身份 | 组织 OIDC（jose，授权码流程 + 登录状态表）+ HttpOnly 会话（不透明令牌，仅存 SHA-256 哈希，`SameSite=Lax`，生产加 `Secure`）；角色仅 `admin`/`member`；授权全部在服务端 |
-| 测试 | Vitest 单测 38 项（含前端 ui-rules 17 项、manage_member 权限规则）、真实 PostgreSQL 集成测试 37 项（含成员管理/管理员引导 11 项）、Playwright E2E 3 项（含管理员成员管理流程）——2026-11-12 全部复跑通过 |
-| 构建 | `npm run build` = `tsc -b && vite build`；`npm run build:server`；`npm run lint` = `eslint .`（2026-10-13 通过） |
+| 测试 | Vitest 单测 38 项（含前端 ui-rules 17 项、manage_member 权限规则）、真实 PostgreSQL 集成测试 37 项（含成员管理/管理员引导 11 项）、Playwright E2E 3 项（含管理员成员管理流程）——2026-12-29 全部复跑通过 |
+| 构建 | `npm run build` = `tsc -b && vite build`；`npm run build:server`；`npm run lint` = `eslint .`（2026-12-29 通过） |
 | 交付 | `ops/Dockerfile`、`ops/backup.sh`、`ops/restore.sh`、`ops/recovery-rehearsal.sh`、`docs/operations/release-recovery.md`；`.env.example` 无秘密；无 CI/CD |
 | Git | 已初始化（master）；提交由用户主导，代理不得自行提交、推送或改写历史 |
 
@@ -132,7 +132,7 @@
 - 单测 `npm test`：状态机、区间边界、超期判定、权限、会话，以及前端展示规则（占用徽标、时间校验、占用时间轴、错误码文案，`src/ui-rules.ts`）——纯内存，不依赖数据库。
 - 集成 `TEST_DATABASE_URL=<隔离库连接串> npm run test:integration`：必须连接真实 PostgreSQL（本机可用 `.test-postgres` 本地集群 + 独立库），覆盖事务回滚、并发争用、唯一/引用约束、幂等重放、审计不可变、提醒去重/重试、越权拒绝。并发测试禁止用内存替身。
 - E2E `TEST_DATABASE_URL=<隔离库连接串> npm run test:e2e`：借出—归还、预约、管理员生命周期的真实 UI 流程。
-- **端口约定（2026-11-03 统一，2026-11-12 复跑通过）**：本地开发 vite dev 4116 → API 4016；E2E 为 vite preview 5273（`preview.proxy` 转发）→ API 3101；`playwright.config.ts` baseURL 5273；E2E spec cookie 域 5273。不用 vite 默认的 5173（会与本机其他项目 dev server 撞端口）；`e2e/run.mjs` 会校验 preview 代理的 `/healthz` 确为本项目 API，并在 preview 提前退出时立即报错。覆盖开关：`SHAREWORK_DEV_API_ORIGIN` / `SHAREWORK_E2E_API_ORIGIN`。集成测试串行执行（`vitest.integration.config.ts` singleFork），避免跨文件并发写入污染全局不变量（如“最后一名启用管理员”）。
+- **端口约定（2026-11-03 统一，2026-11-12 复跑通过）**：本地开发 vite dev 4116 → API 4016；E2E 为 vite preview 5273（`preview.proxy` 转发）→ API 3101；`playwright.config.ts` baseURL 5273；E2E spec cookie 域 5273。不用 vite 默认的 5173（会与本机其他项目 dev server 撞端口）；`e2e/run.mjs` 会校验 preview 代理的 `/healthz` 确为本项目 API，并在 preview 提前退出时立即报错。覆盖开关：`OODA_DEV_API_ORIGIN` / `OODA_E2E_API_ORIGIN`。集成测试串行执行（`vitest.integration.config.ts` singleFork），避免跨文件并发写入污染全局不变量（如“最后一名启用管理员”）。
 - 修复缺陷时补回归测试；涉及业务规则的变更没有测试不视为完成。不虚构覆盖率数字。
 
 **迁移纪律**：

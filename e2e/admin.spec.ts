@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('administrator can register a device and change lifecycle with a reason', async ({ page }) => {
   test.skip(!process.env.E2E_ADMIN_SESSION_TOKEN, 'Set TEST_DATABASE_URL for the authenticated E2E scenario.')
   await page.context().addCookies([{
-    name: 'sharework_session',
+    name: 'ooda_session',
     value: process.env.E2E_ADMIN_SESSION_TOKEN ?? '',
     url: 'http://127.0.0.1:5273',
     httpOnly: true,

@@ -146,6 +146,10 @@ export function getMe(): Promise<Member> {
   return requestJson<Member>('/api/me')
 }
 
+export function logout(): Promise<void> {
+  return requestJson<void>('/auth/logout', { method: 'POST' })
+}
+
 export function listBorrows(): Promise<Borrow[]> {
   return requestJson<Borrow[]>('/api/borrows')
 }

@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test'
 
-test('authenticated member can borrow, return and reserve through the real UI', async ({ page }) => {
+test('authenticated member can borrow, return, reserve and log out through the real UI', async ({ page }) => {
   test.skip(!process.env.E2E_SESSION_TOKEN, 'Set TEST_DATABASE_URL for the authenticated E2E scenario.')
   await page.context().addCookies([{
-    name: 'sharework_session',
+    name: 'ooda_session',
     value: process.env.E2E_SESSION_TOKEN ?? '',
     url: 'http://127.0.0.1:5273',
     httpOnly: true,
@@ -40,4 +40,10 @@ test('authenticated member can borrow, return and reserve through the real UI', 
   await expect(endInput).toHaveValue('2099-02-01T12:00')
   await page.getByRole('button', { name: '创建预约' }).click()
   await expect(page.getByRole('status')).toContainText('预约已创建')
+
+  await page.getByRole('button', { name: '退出登录' }).click()
+  await expect(page.getByRole('link', { name: '登录', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '退出登录' })).toHaveCount(0)
+  const meAfterLogout = await page.request.get('/api/me')
+  expect(meAfterLogout.status()).toBe(401)
 })

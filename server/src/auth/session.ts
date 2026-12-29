@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
-export const sessionCookieName = 'sharework_session'
-export const loginStateCookieName = 'sharework_login_state'
+export const sessionCookieName = 'ooda_session'
+export const loginStateCookieName = 'ooda_login_state'
 
 export function createOpaqueToken(): string {
   return randomBytes(32).toString('base64url')

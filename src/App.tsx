@@ -14,6 +14,7 @@ import {
   listDevices,
   listNotifications,
   listReservations,
+  logout,
   markNotificationRead,
   returnBorrow,
   updateDevice,
@@ -107,6 +108,7 @@ function App() {
     label: string
   } | null>(null)
   const [memberReason, setMemberReason] = useState('')
+  const [logoutError, setLogoutError] = useState(false)
 
   function loadDevices() {
     setListState('loading')
@@ -478,6 +480,18 @@ function App() {
       .finally(() => setActionBusy(null))
   }
 
+  function handleLogout() {
+    if (actionBusy) return
+    setActionBusy('logout')
+    setLogoutError(false)
+    void logout()
+      .then(() => window.location.assign('/'))
+      .catch(() => {
+        setLogoutError(true)
+        setActionBusy(null)
+      })
+  }
+
   const unreadCount = notifications.filter((notification) => !notification.readAt).length
   const badgeFor = (device: Device) => occupancyBadge(device, now)
 
@@ -486,7 +500,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="/" onClick={() => showView('catalog')}>
           <span className="brand-mark">S</span>
-          <span><strong>Sharework</strong><small>物资共享</small></span>
+          <span><strong>OODA</strong><small>物资共享</small></span>
         </a>
         <nav className="main-nav" aria-label="主导航">
           <button className={view === 'catalog' ? 'nav-link active' : 'nav-link'} type="button" onClick={() => showView('catalog')}>设备目录</button>
@@ -495,7 +509,15 @@ function App() {
         </nav>
         <div className="topbar-actions">
           <span className="system-status"><i />服务在线</span>
-          {member ? <span className="member-chip">{member.displayName}</span> : <a className="login-link" href="/auth/login">登录</a>}
+          {member ? (
+            <>
+              <span className="member-chip">{member.displayName}</span>
+              <button className="logout-button" type="button" onClick={handleLogout} disabled={Boolean(actionBusy)}>
+                {actionBusy === 'logout' ? '退出中…' : '退出登录'}
+              </button>
+              {logoutError && <span className="logout-error" role="alert">退出失败，请重试</span>}
+            </>
+          ) : <a className="login-link" href="/auth/login">登录</a>}
         </div>
       </header>
 
@@ -600,7 +622,7 @@ function App() {
             <div className="section-heading"><div><h1>我的记录</h1><p className="lede">当前账号名下的借用、预约和逾期提醒。</p></div><button className="refresh-button" type="button" onClick={loadActivity} disabled={activityState === 'loading'}>↻ 刷新</button></div>
             {feedback?.area === 'activity' && <p className={`workspace-feedback ${feedback.tone}`} role="status">{feedback.text}</p>}
             {activityState === 'loading' && <div className="state-panel loading-panel"><span className="loader" /><p>正在读取你的记录…</p></div>}
-            {activityState === 'unauthenticated' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>需要登录</h3><p>只有服务端确认的成员身份才能查看本人记录。</p><a className="primary-button" href="/auth/login">登录 Sharework</a></div>}
+            {activityState === 'unauthenticated' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>需要登录</h3><p>只有服务端确认的成员身份才能查看本人记录。</p><a className="primary-button" href="/auth/login">登录 OODA</a></div>}
             {activityState === 'error' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>记录暂时无法打开</h3><p>{apiMessage(error)}</p><button className="primary-button" type="button" onClick={loadActivity}>重新加载</button></div>}
             {activityState === 'ready' && (
               <div className="workspace-grid">
@@ -686,7 +708,7 @@ function App() {
           </div>
         </div>
       )}
-      <footer className="footer"><span>Sharework · 工作室物资共享</span><span>设备状态由服务端实时计算</span></footer>
+      <footer className="footer"><span>OODA · 工作室物资共享</span><span>设备状态由服务端实时计算</span></footer>
     </div>
   )
 }

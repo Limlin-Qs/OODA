@@ -1,4 +1,4 @@
-/* Sharework 简洁版视觉：浅色底、白色卡片、单一强调色、统一字号层级 */
+/* OODA 简洁版视觉：浅色底、白色卡片、单一强调色、统一字号层级 */
 :root {
   --ink: #1e2925;
   --muted: #68766e;
@@ -38,6 +38,10 @@
 .member-chip { max-width: 150px; overflow: hidden; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .login-link { padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 12px; text-decoration: none; }
 .login-link:hover { border-color: var(--accent); color: var(--accent); }
+.logout-button { padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-size: 12px; }
+.logout-button:hover { border-color: var(--accent); color: var(--accent); }
+.logout-button:disabled { cursor: wait; opacity: .55; }
+.logout-error { color: var(--danger); font-size: 12px; white-space: nowrap; }
 
 .page-content { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
 
