@@ -1,0 +1,420 @@
+/* OODA login theme — visual overrides only; Keycloak owns the authentication flow. */
+:root {
+  /* Primitive palette: shared with the OODA workspace. */
+  --ooda-green-700: oklch(0.38 0.075 162);
+  --ooda-green-600: oklch(0.46 0.09 162);
+  --ooda-green-100: oklch(0.94 0.028 162);
+  --ooda-green-50: oklch(0.97 0.015 162);
+  --ooda-ink-900: oklch(0.24 0.025 165);
+  --ooda-ink-600: oklch(0.45 0.022 165);
+  --ooda-ink-500: oklch(0.51 0.018 165);
+  --ooda-ink-200: oklch(0.87 0.012 165);
+  --ooda-ink-100: oklch(0.92 0.01 165);
+  --ooda-ink-50: oklch(0.975 0.006 165);
+  --ooda-paper: oklch(0.995 0.003 165);
+  --ooda-red-600: oklch(0.49 0.14 27);
+  --ooda-red-100: oklch(0.95 0.025 27);
+
+  /* Semantic tokens. */
+  --ooda-text: var(--ooda-ink-900);
+  --ooda-text-secondary: var(--ooda-ink-600);
+  --ooda-page: var(--ooda-ink-50);
+  --ooda-surface: var(--ooda-paper);
+  --ooda-border: var(--ooda-ink-100);
+  --ooda-border-strong: var(--ooda-ink-200);
+  --ooda-accent: var(--ooda-green-600);
+  --ooda-accent-hover: var(--ooda-green-700);
+  --ooda-accent-soft: var(--ooda-green-100);
+  --ooda-focus: var(--ooda-green-50);
+  --ooda-danger: var(--ooda-red-600);
+  --ooda-danger-soft: var(--ooda-red-100);
+
+  /* Component tokens. */
+  --ooda-radius-control: 10px;
+  --ooda-radius-panel: 20px;
+  --ooda-shadow-panel: 0 1px 2px oklch(0.24 0.025 165 / 0.03), 0 16px 48px oklch(0.24 0.025 165 / 0.07);
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--ooda-page);
+}
+
+body#keycloak-bg {
+  min-width: 320px;
+  min-height: 100dvh;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  background: var(--ooda-page);
+  color: var(--ooda-text);
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+body#keycloak-bg,
+body#keycloak-bg * {
+  box-sizing: border-box;
+}
+
+body#keycloak-bg button,
+body#keycloak-bg input,
+body#keycloak-bg select {
+  font: inherit;
+}
+
+body#keycloak-bg button,
+body#keycloak-bg a,
+body#keycloak-bg input,
+body#keycloak-bg select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pf-v5-c-login {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  display: block;
+}
+
+.pf-v5-c-login__container {
+  width: min(100%, 460px);
+  margin: 0 auto;
+  display: block;
+  padding: 36px 40px 30px;
+  border: 1px solid var(--ooda-border);
+  border-radius: var(--ooda-radius-panel);
+  background: var(--ooda-surface);
+  box-shadow: var(--ooda-shadow-panel);
+}
+
+#kc-header.pf-v5-c-login__header {
+  margin: 0 0 26px;
+  padding: 0;
+}
+
+#kc-header-wrapper.pf-v5-c-brand {
+  width: 252px;
+  max-width: 100%;
+  height: 64px;
+  margin: 0;
+  overflow: hidden;
+  background: url("../img/ooda-logo.svg") left center / contain no-repeat;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+}
+
+.pf-v5-c-login__main {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header {
+  margin: 0 0 24px;
+  padding: 0;
+  border: 0;
+}
+
+#kc-page-title.pf-v5-c-login__main-title,
+#kc-page-title {
+  margin: 0;
+  color: var(--ooda-text);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+
+#kc-page-title::after {
+  content: "使用工作室账号登录，继续管理设备借用与预约。";
+  display: block;
+  margin-top: 10px;
+  color: var(--ooda-text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+
+.pf-v5-c-login__main-body {
+  margin: 0;
+  padding: 0;
+}
+
+#kc-form-login .pf-v5-c-form__group {
+  margin: 0 0 20px;
+}
+
+#kc-form-login .pf-v5-c-form__group-label {
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+#kc-form-login .pf-v5-c-form__label,
+#kc-form-login .pf-v5-c-form__label-text {
+  color: var(--ooda-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+#kc-form-login .pf-v5-c-form-control {
+  min-height: 50px;
+  border: 1px solid var(--ooda-border-strong);
+  border-radius: var(--ooda-radius-control);
+  background: var(--ooda-surface);
+  color: var(--ooda-text);
+  font-size: 16px;
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+}
+
+#kc-form-login .pf-v5-c-form-control::before,
+#kc-form-login .pf-v5-c-form-control::after {
+  display: none;
+}
+
+#kc-form-login .pf-v5-c-form-control:hover {
+  border-color: var(--ooda-ink-500);
+}
+
+#kc-form-login .pf-v5-c-form-control:focus-within {
+  border-color: var(--ooda-accent);
+  box-shadow: 0 0 0 3px var(--ooda-accent-soft);
+}
+
+#kc-form-login .pf-v5-c-form-control.pf-m-error {
+  border-color: var(--ooda-danger);
+}
+
+#kc-form-login .pf-v5-c-form-control input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ooda-text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+#kc-form-login .pf-v5-c-form-control input::placeholder {
+  color: var(--ooda-ink-500);
+}
+
+#kc-form-login .pf-v5-c-input-group {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+#kc-form-login .pf-v5-c-input-group__item {
+  min-width: 0;
+  display: flex;
+}
+
+#kc-form-login .pf-v5-c-input-group__item.pf-m-fill {
+  flex: 1 1 auto;
+}
+
+#kc-form-login .pf-v5-c-input-group__item.pf-m-fill .pf-v5-c-form-control {
+  width: 100%;
+}
+
+#kc-form-login #password-show-password.pf-v5-c-button.pf-m-control {
+  width: 50px;
+  min-width: 50px;
+  min-height: 50px;
+  margin: 0;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--ooda-border-strong);
+  border-radius: var(--ooda-radius-control);
+  background: var(--ooda-surface);
+  color: var(--ooda-text-secondary);
+  cursor: pointer;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out, color 160ms ease-out;
+}
+
+#kc-form-login #password-show-password::before,
+#kc-form-login #password-show-password::after {
+  display: none;
+}
+
+#kc-form-login #password-show-password:hover {
+  border-color: var(--ooda-accent);
+  background: var(--ooda-focus);
+  color: var(--ooda-accent-hover);
+}
+
+#kc-form-login .pf-v5-c-form__helper-text {
+  margin-top: 6px;
+}
+
+#kc-form-login .pf-v5-c-form__actions {
+  margin: 0;
+  padding: 0;
+  display: block;
+}
+
+#kc-login.pf-v5-c-button.pf-m-primary {
+  width: 100%;
+  min-height: 50px;
+  margin: 4px 0 0;
+  padding: 0 20px;
+  border: 1px solid var(--ooda-accent);
+  border-radius: var(--ooda-radius-control);
+  background: var(--ooda-accent);
+  color: var(--ooda-paper);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out;
+}
+
+#kc-login.pf-v5-c-button.pf-m-primary::before,
+#kc-login.pf-v5-c-button.pf-m-primary::after {
+  display: none;
+}
+
+#kc-login.pf-v5-c-button.pf-m-primary:hover {
+  border-color: var(--ooda-accent-hover);
+  background: var(--ooda-accent-hover);
+}
+
+#kc-login.pf-v5-c-button.pf-m-primary:active {
+  transform: translateY(1px);
+}
+
+#kc-login.pf-v5-c-button.pf-m-primary:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+body#keycloak-bg button:focus-visible,
+body#keycloak-bg a:focus-visible,
+body#keycloak-bg input:focus-visible,
+body#keycloak-bg select:focus-visible {
+  outline: 3px solid var(--ooda-accent);
+  outline-offset: 3px;
+}
+
+#kc-form-login .pf-v5-c-form-control input:focus-visible {
+  outline: none;
+}
+
+.pf-v5-c-alert.pf-m-inline {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border: 1px solid oklch(0.85 0.05 27);
+  border-radius: var(--ooda-radius-control);
+  background: var(--ooda-danger-soft);
+  color: var(--ooda-danger);
+}
+
+.pf-v5-c-alert.pf-m-inline::before {
+  display: none;
+}
+
+.pf-v5-c-alert .pf-v5-c-alert__icon,
+.pf-v5-c-alert .pf-v5-c-alert__title,
+.pf-v5-c-alert .kc-feedback-text,
+#kc-form-login .pf-m-error,
+#kc-form-login [id^="input-error"] {
+  color: var(--ooda-danger);
+}
+
+.pf-v5-c-alert .pf-v5-c-alert__title,
+#kc-form-login [id^="input-error"] {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+#kc-form-login .pf-v5-c-check {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#kc-form-login .pf-v5-c-check__input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ooda-accent);
+}
+
+#kc-form-login .pf-v5-c-check__label,
+#kc-form-login a,
+#kc-form-login .pf-v5-c-button.pf-m-link {
+  color: var(--ooda-accent-hover);
+  font-size: 14px;
+}
+
+.pf-v5-c-login__main > .pf-v5-c-login__main-footer:last-child {
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--ooda-border);
+  text-align: center;
+}
+
+.pf-v5-c-login__main > .pf-v5-c-login__main-footer:last-child::after {
+  content: "OODA · 让设备共享更有序";
+  color: var(--ooda-ink-500);
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+}
+
+::selection {
+  background: var(--ooda-accent-soft);
+  color: var(--ooda-accent-hover);
+}
+
+@media (max-width: 520px) {
+  body#keycloak-bg {
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .pf-v5-c-login__container {
+    padding: 28px 22px 24px;
+    border-radius: 16px;
+  }
+
+  #kc-header.pf-v5-c-login__header {
+    margin-bottom: 22px;
+  }
+
+  #kc-header-wrapper.pf-v5-c-brand {
+    width: 236px;
+    height: 58px;
+  }
+
+  #kc-page-title {
+    font-size: 26px;
+  }
+
+  #kc-page-title::after {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body#keycloak-bg *,
+  body#keycloak-bg *::before,
+  body#keycloak-bg *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

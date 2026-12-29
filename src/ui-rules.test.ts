@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   apiMessage,
+  authCallbackMessage,
   availabilitySummary,
   blocksForDay,
   borrowStatusLabel,
@@ -252,5 +253,12 @@ describe('derived labels and messages', () => {
     expect(apiMessage({ status: 403 })).toBe('当前账号没有执行此操作的权限。')
     expect(apiMessage(new TypeError('Failed to fetch'))).toBe('网络暂时不可用，请稍后重试。')
     expect(apiMessage({ code: 'unexpected', status: 500 })).toBe('操作未完成，请稍后重试。')
+  })
+
+  it('turns authentication callback failures into actionable copy', () => {
+    expect(authCallbackMessage('?auth_error=invalid_callback_state')).toBe('登录页面已过期或登录链接已使用，请重新登录。')
+    expect(authCallbackMessage('?auth_error=expired_callback')).toBe('登录页面已过期或登录链接已使用，请重新登录。')
+    expect(authCallbackMessage('?auth_error=oidc_denied')).toBe('登录已取消，你可以重新发起登录。')
+    expect(authCallbackMessage('?auth_error=unknown')).toBeNull()
   })
 })

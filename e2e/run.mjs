@@ -76,7 +76,16 @@ async function prepareAuthenticatedScenario() {
 await prepareAuthenticatedScenario()
 
 const server = spawn(process.execPath, ['server-dist/server/src/main.js'], {
-  env: { ...process.env, DATABASE_URL: databaseUrl ?? process.env.DATABASE_URL ?? '', HOST: '127.0.0.1', PORT: serverPort },
+  env: {
+    ...process.env,
+    DATABASE_URL: databaseUrl ?? process.env.DATABASE_URL ?? '',
+    OIDC_ISSUER_URL: 'http://127.0.0.1:3999/realms/test-double',
+    OIDC_CLIENT_ID: 'e2e-test-double',
+    OIDC_CLIENT_SECRET: 'e2e-test-double',
+    OIDC_REDIRECT_URI: 'http://127.0.0.1:5273/auth/callback',
+    HOST: '127.0.0.1',
+    PORT: serverPort,
+  },
   stdio: 'inherit',
 })
 const web = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', webPort, '--strictPort'], {

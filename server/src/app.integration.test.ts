@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import type { LoginRequest, OidcClient } from './auth/oidc.js'
 import { ensureMemberForIdentity, createSession, withTransaction } from './auth/store.js'
 import { createOpaqueToken, hashOpaqueToken, serializeCookie, sessionCookieName } from './auth/session.js'
 
@@ -122,6 +123,142 @@ describe('protected member API', () => {
         headers: { cookie: adminCookie },
       })).statusCode,
     ).toBe(404)
+    await app.close()
+  })
+})
+
+
+function createFakeOidc() {
+  const exchangedCodes: string[] = []
+  const client = {
+    createLoginRequest: async (): Promise<LoginRequest> => {
+      const state = `login-${randomUUID()}`
+      return {
+        state,
+        nonce: `nonce-${state}`,
+        codeVerifier: 'test-code-verifier',
+        authorizationUrl: `http://oidc.test/authorize?state=${state}`,
+      }
+    },
+    exchangeCode: async (code: string, request: LoginRequest) => {
+      exchangedCodes.push(code)
+      return {
+        subject: `callback-${request.state}`,
+        displayName: 'Callback Member',
+      }
+    },
+  } as unknown as OidcClient
+  return { client, exchangedCodes }
+}
+
+async function beginLogin(app: ReturnType<typeof buildApp>) {
+  const response = await app.inject({ method: 'GET', url: '/auth/login' })
+  const location = response.headers.location
+  const setCookie = response.headers['set-cookie']
+  if (response.statusCode !== 302 || !location || typeof setCookie !== 'string') {
+    throw new Error('The fake login flow did not start correctly.')
+  }
+  const state = new URL(location).searchParams.get('state')
+  if (!state) throw new Error('The fake login flow did not return a state.')
+  return { state, cookie: setCookie.split(';')[0] }
+}
+
+describe('OIDC callback lifecycle', () => {
+  it('keeps concurrent login tabs independent and consumes each state once', async () => {
+    const oidc = createFakeOidc()
+    const app = buildApp({ pool, oidc: oidc.client })
+    const first = await beginLogin(app)
+    const second = await beginLogin(app)
+
+    expect(second.cookie).not.toBe(first.cookie)
+    const firstCallback = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=first-code&state=${encodeURIComponent(first.state)}`,
+      headers: { cookie: first.cookie },
+    })
+    expect(firstCallback.statusCode).toBe(302)
+    expect(firstCallback.headers.location).toBe('/')
+
+    const replay = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=replayed-code&state=${encodeURIComponent(first.state)}`,
+      headers: { cookie: first.cookie },
+    })
+    expect(replay.statusCode).toBe(302)
+    expect(replay.headers.location).toBe('/?auth_error=expired_callback')
+
+    const secondCallback = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=second-code&state=${encodeURIComponent(second.state)}`,
+      headers: { cookie: second.cookie },
+    })
+    expect(secondCallback.statusCode).toBe(302)
+    expect(secondCallback.headers.location).toBe('/')
+    expect(oidc.exchangedCodes).toEqual(['first-code', 'second-code'])
+
+    const responseCookies = firstCallback.headers['set-cookie']
+    const sessionCookie = Array.isArray(responseCookies)
+      ? responseCookies.find((cookie) => cookie.startsWith('ooda_session='))?.split(';')[0]
+      : undefined
+    expect(sessionCookie).toBeDefined()
+    const me = await app.inject({
+      method: 'GET',
+      url: '/api/me',
+      headers: { cookie: sessionCookie },
+    })
+    expect(me.statusCode).toBe(200)
+    await app.close()
+  })
+
+  it('rejects a mismatched state without consuming the valid login', async () => {
+    const oidc = createFakeOidc()
+    const app = buildApp({ pool, oidc: oidc.client })
+    const first = await beginLogin(app)
+    const second = await beginLogin(app)
+
+    const rejected = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=wrong-code&state=${encodeURIComponent(first.state)}`,
+      headers: { cookie: second.cookie },
+    })
+    expect(rejected.statusCode).toBe(302)
+    expect(rejected.headers.location).toBe('/?auth_error=invalid_callback_state')
+    expect(oidc.exchangedCodes).toEqual([])
+
+    const accepted = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=correct-code&state=${encodeURIComponent(first.state)}`,
+      headers: { cookie: first.cookie },
+    })
+    expect(accepted.statusCode).toBe(302)
+    expect(accepted.headers.location).toBe('/')
+    expect(oidc.exchangedCodes).toEqual(['correct-code'])
+    await app.close()
+  })
+
+  it('expires a login state and returns an actionable application redirect', async () => {
+    const oidc = createFakeOidc()
+    const app = buildApp({ pool, oidc: oidc.client })
+    const login = await beginLogin(app)
+    await pool.query(
+      `UPDATE oidc_login_states SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 minute'
+       WHERE state = $1`,
+      [login.state],
+    )
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=expired-code&state=${encodeURIComponent(login.state)}`,
+      headers: { cookie: login.cookie },
+    })
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/?auth_error=expired_callback')
+    expect(oidc.exchangedCodes).toEqual([])
+    const remaining = await pool.query(
+      'SELECT state FROM oidc_login_states WHERE state = $1',
+      [login.state],
+    )
+    expect(remaining.rowCount).toBe(0)
     await app.close()
   })
 })

@@ -354,3 +354,13 @@ export function apiMessage(error: unknown): string {
   if (error instanceof Error) return '网络暂时不可用，请稍后重试。'
   return codeMessages.request_failed
 }
+
+export function authCallbackMessage(search: string): string | null {
+  const code = new URLSearchParams(search).get('auth_error')
+  if (code === 'invalid_callback_state' || code === 'expired_callback') {
+    return '登录页面已过期或登录链接已使用，请重新登录。'
+  }
+  if (code === 'oidc_denied') return '登录已取消，你可以重新发起登录。'
+  if (code === 'invalid_callback') return '登录返回信息不完整，请重新登录。'
+  return null
+}

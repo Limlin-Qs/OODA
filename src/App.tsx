@@ -30,6 +30,7 @@ import {
 } from './api'
 import {
   apiMessage,
+  authCallbackMessage,
   availabilitySummary,
   blocksForDay,
   borrowStatusLabel,
@@ -47,6 +48,7 @@ import {
   type TimelineDay,
 } from './ui-rules'
 import './App.css'
+import { BrandMark, DeviceGlyph, Icon, Modal } from './ui'
 
 type FeedbackArea = 'detail' | 'activity' | 'admin-form' | 'admin-ledger' | 'admin-members'
 
@@ -87,6 +89,7 @@ function App() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [actionBusy, setActionBusy] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [authError] = useState(() => authCallbackMessage(window.location.search))
   const [now, setNow] = useState(() => new Date())
   const [dueAt, setDueAt] = useState('')
   const [dueError, setDueError] = useState<string | null>(null)
@@ -109,6 +112,8 @@ function App() {
   } | null>(null)
   const [memberReason, setMemberReason] = useState('')
   const [logoutError, setLogoutError] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
 
   function loadDevices() {
     setListState('loading')
@@ -190,6 +195,13 @@ function App() {
     void getMe()
       .then((currentMember) => setMember(currentMember))
       .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('auth_error')) return
+    url.searchParams.delete('auth_error')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }, [])
 
   useEffect(() => {
@@ -494,46 +506,58 @@ function App() {
 
   const unreadCount = notifications.filter((notification) => !notification.readAt).length
   const badgeFor = (device: Device) => occupancyBadge(device, now)
+  const borrowedCount = devices.filter((device) => device.activeBorrow !== null).length
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase()
+  const visibleDevices = devices.filter((device) => {
+    const matchesQuery = !normalizedQuery || `${device.name} ${device.assetNumber} ${device.category}`.toLocaleLowerCase().includes(normalizedQuery)
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'available' && device.status === 'available' && device.activeBorrow === null)
+      || (statusFilter === 'borrowed' && device.activeBorrow !== null)
+      || (statusFilter === 'maintenance' && device.status === 'maintenance')
+      || (statusFilter === 'other' && ['lost', 'archived'].includes(device.status))
+    return matchesQuery && matchesStatus
+  })
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" onClick={() => showView('catalog')}>
-          <span className="brand-mark">S</span>
-          <span><strong>OODA</strong><small>物资共享</small></span>
-        </a>
-        <nav className="main-nav" aria-label="主导航">
-          <button className={view === 'catalog' ? 'nav-link active' : 'nav-link'} type="button" onClick={() => showView('catalog')}>设备目录</button>
-          <button className={view === 'mine' ? 'nav-link active' : 'nav-link'} type="button" onClick={() => showView('mine')}>我的记录{unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}</button>
-          {member?.role === 'admin' && <button className={view === 'admin' ? 'nav-link active' : 'nav-link'} type="button" onClick={showAdmin}>管理工作台</button>}
-        </nav>
-        <div className="topbar-actions">
-          <span className="system-status"><i />服务在线</span>
-          {member ? (
-            <>
-              <span className="member-chip">{member.displayName}</span>
-              <button className="logout-button" type="button" onClick={handleLogout} disabled={Boolean(actionBusy)}>
-                {actionBusy === 'logout' ? '退出中…' : '退出登录'}
-              </button>
-              {logoutError && <span className="logout-error" role="alert">退出失败，请重试</span>}
-            </>
-          ) : <a className="login-link" href="/auth/login">登录</a>}
+        <div className="topbar-inner">
+          <a className="brand" href="/" onClick={() => showView('catalog')} aria-label="OODA 设备共享首页">
+            <BrandMark />
+            <span className="brand-copy"><strong>OODA</strong><small>设备共享工作台</small></span>
+          </a>
+          <nav className="main-nav" aria-label="主导航">
+            <button className={view === 'catalog' ? 'nav-link active' : 'nav-link'} type="button" onClick={() => showView('catalog')} aria-current={view === 'catalog' ? 'page' : undefined}><Icon name="grid" size={18} />设备目录</button>
+            <button className={view === 'mine' ? 'nav-link active' : 'nav-link'} type="button" onClick={() => showView('mine')} aria-current={view === 'mine' ? 'page' : undefined}><Icon name="records" size={18} />我的记录{unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}</button>
+            {member?.role === 'admin' && <button className={view === 'admin' ? 'nav-link active' : 'nav-link'} type="button" onClick={showAdmin} aria-current={view === 'admin' ? 'page' : undefined}><Icon name="settings" size={18} />管理工作台</button>}
+          </nav>
+          <div className="topbar-actions">
+            <span className="system-status"><i />服务在线</span>
+            {member ? (
+              <>
+                <span className="member-chip"><span className="member-avatar">{member.displayName.slice(0, 1)}</span><span className="member-copy"><strong>{member.displayName}</strong><small>{member.role === 'admin' ? '管理员' : '成员'}</small></span></span>
+                <button className="logout-button" type="button" onClick={handleLogout} disabled={Boolean(actionBusy)} aria-label="退出登录" title="退出登录"><Icon name="logout" size={18} /><span>{actionBusy === 'logout' ? '退出中…' : '退出登录'}</span></button>
+                {logoutError && <span className="logout-error" role="alert">退出失败，请重试</span>}
+              </>
+            ) : <a className="login-link" href="/auth/login">登录<Icon name="arrow" size={17} /></a>}
+          </div>
         </div>
       </header>
 
       <main className="page-content">
+        {authError && <div className="workspace-feedback error auth-callback-feedback" role="alert"><span>{authError}</span><a href="/auth/login">重新登录</a></div>}
         {view === 'catalog' ? (
           <>
             <section className="page-header">
-              <div>
-                <h1>设备目录</h1>
-                <p className="lede">查看设备状态、当前占用与未来七天的可用性，选择设备后即可借用或预约。</p>
+              <div className="page-heading">
+                <div><h1>设备目录</h1><p className="lede">找到需要的设备，查看占用情况并完成借用或预约。</p></div>
+                <button className="refresh-button" type="button" onClick={loadDevices} disabled={listState === 'loading'}><Icon name="refresh" size={17} className={listState === 'loading' ? 'spin' : ''} />刷新目录</button>
               </div>
-              <div className="page-header-side">
-                <p className="stats-line">
-                  共 <strong>{counts.total}</strong> 台 · 可借用 <strong>{counts.available}</strong> · 维修中 <strong>{counts.maintenance}</strong>
-                </p>
-                <button className="refresh-button" type="button" onClick={loadDevices} disabled={listState === 'loading'}><span className={listState === 'loading' ? 'spin' : ''}>↻</span> 刷新</button>
+              <div className="overview-strip" aria-label="设备概览">
+                <div className="overview-item"><span>设备总数</span><strong>{counts.total}<small>台</small></strong></div>
+                <div className="overview-item"><span>台账可用</span><strong>{counts.available}<small>台</small></strong></div>
+                <div className="overview-item"><span>当前借出</span><strong>{borrowedCount}<small>台</small></strong></div>
+                <div className="overview-item"><span>维护中</span><strong>{counts.maintenance}<small>台</small></strong></div>
               </div>
             </section>
 
@@ -548,22 +572,31 @@ function App() {
               {listState === 'ready' && devices.length === 0 && <div className="state-panel empty-panel"><span className="state-icon">○</span><h3>还没有设备</h3><p>管理员登记第一件设备后，它会出现在这里。</p></div>}
               {listState === 'ready' && devices.length > 0 && (
                 <div className="catalog-layout">
-                  <div className="device-grid">
-                    {devices.map((device) => (
-                      <button className={`device-card ${selectedId === device.id ? 'selected' : ''}`} key={device.id} type="button" onClick={() => chooseDevice(device.id)}>
-                        <span className="device-card-copy"><strong>{device.name}</strong><small>{device.assetNumber} · {device.category || '未分类'}</small></span>
-                        <span className={`status-pill ${badgeFor(device).tone}`}><i />{badgeFor(device).label}</span>
-                      </button>
-                    ))}
+                  <div className="catalog-browser">
+                    <div className="catalog-toolbar">
+                      <label className="search-field"><Icon name="search" size={19} /><span className="sr-only">搜索设备</span><input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索名称、资产编号或类别" /></label>
+                      <label className="filter-field"><span className="sr-only">按状态筛选</span><select aria-label="按状态筛选" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">全部状态</option><option value="available">当前可借</option><option value="borrowed">借出中</option><option value="maintenance">维修中</option><option value="other">其他状态</option></select></label>
+                    </div>
+                    <div className="list-meta"><span>{visibleDevices.length} 台设备</span><small>选择设备查看详情</small></div>
+                    <div className="device-grid">
+                      {visibleDevices.map((device) => (
+                        <button className={`device-card ${selectedId === device.id ? 'selected' : ''}`} key={device.id} type="button" onClick={() => chooseDevice(device.id)} aria-pressed={selectedId === device.id}>
+                          <span className="device-icon"><DeviceGlyph device={device} /></span>
+                          <span className="device-card-copy"><strong>{device.name}</strong><small>{device.assetNumber}</small><span>{device.category || '未分类'}</span></span>
+                          <span className="device-card-tail"><span className={`status-pill ${badgeFor(device).tone}`}><i />{badgeFor(device).label}</span><Icon name="chevron" size={17} /></span>
+                        </button>
+                      ))}
+                    </div>
+                    {visibleDevices.length === 0 && <div className="filter-empty"><Icon name="search" size={26} /><strong>没有找到匹配的设备</strong><p>试试其他关键词或状态。</p><button className="secondary-button" type="button" onClick={() => { setSearchQuery(''); setStatusFilter('all') }}>清除筛选</button></div>}
                   </div>
-                  <aside className="detail-panel" aria-live="polite">
-                    {!selectedId && <div className="detail-placeholder"><span>↖</span><p>选择一件设备<br />查看详情与未来可用性</p></div>}
+                  <aside className="detail-panel" aria-live="polite" aria-label="设备详情">
+                    {!selectedId && <div className="detail-placeholder"><span className="placeholder-visual"><Icon name="devices" size={32} /></span><h2>从这里开始</h2><p>选择左侧设备，查看占用时间<br />并完成借用或预约。</p><span className="placeholder-hint"><Icon name="arrow" size={16} />设备详情将在这里显示</span></div>}
                     {selectedId && detailState === 'loading' && <div className="detail-placeholder"><span className="loader" /><p>正在加载设备详情…</p></div>}
-                    {selectedId && detailState === 'error' && <div className="detail-placeholder error-text"><span>!</span><p>{apiMessage(error)}</p></div>}
+                    {selectedId && detailState === 'error' && <div className="detail-placeholder error-text"><span><Icon name="info" size={24} /></span><p>{apiMessage(error)}</p></div>}
                     {selected && selected.id === selectedId && detailState === 'ready' && (
                       <div className="detail-content">
-                        <div className="detail-top"><span className={`status-pill ${badgeFor(selected).tone}`}><i />{badgeFor(selected).label}</span><span className="detail-id">{selected.assetNumber}</span></div>
-                        <h3>{selected.name}</h3><p className="detail-category">{selected.category || '未分类设备'}</p>
+                        <div className="detail-top"><span className="detail-id">{selected.assetNumber}</span><span className={`status-pill ${badgeFor(selected).tone}`}><i />{badgeFor(selected).label}</span></div>
+                        <div className="detail-title-row"><span className="detail-device-icon"><DeviceGlyph device={selected} /></span><div><h2>{selected.name}</h2><p className="detail-category">{selected.category || '未分类设备'}</p></div></div>
                         <dl className="detail-list"><div><dt>序列号</dt><dd>{selected.serialNumber || '未登记'}</dd></div><div><dt>未来七天</dt><dd>{availabilitySummary(timeline.blocks, now)}</dd></div><div><dt>台账状态</dt><dd>{deviceStatusLabel[selected.status]}</dd></div></dl>
                         <div className="timeline-block">
                           <div className="timeline-heading"><span>未来 7 天占用</span><small>点击空闲时段可填入预约时间</small></div>
@@ -596,18 +629,21 @@ function App() {
                             ))}
                           </div>
                         </div>
-                        {selected.maintenanceNotes && <div className="maintenance-note"><span>i</span><p>{selected.maintenanceNotes}</p></div>}
+                        {selected.maintenanceNotes && <div className="maintenance-note"><Icon name="info" size={18} /><p>{selected.maintenanceNotes}</p></div>}
                         {member ? (
                           <div className="action-stack">
-                            <div className="field-wrap"><label>借用至<input type="datetime-local" value={dueAt} min={toInputValue(now)} onChange={(event) => { setDueAt(event.target.value); setDueError(null) }} /></label>{dueError && <span className="field-error" role="alert">{dueError}</span>}</div>
-                            <button className="detail-action" type="button" onClick={handleBorrow} disabled={!dueAt || selected.status !== 'available' || selected.activeBorrow !== null || Boolean(actionBusy)} title={selected.activeBorrow ? '设备当前借出中，归还后才能再次借出' : undefined}>借用这件设备 <span>→</span></button>
-                            <div className="action-divider"><span>或预约未来时段</span></div>
-                            <div className="time-grid"><div className="field-wrap"><label>开始<input type="datetime-local" value={reservationStart} min={toInputValue(now)} onChange={(event) => { setReservationStart(event.target.value); setIntervalErrors((current) => ({ ...current, startAt: undefined })) }} /></label>{intervalErrors.startAt && <span className="field-error" role="alert">{intervalErrors.startAt}</span>}</div><div className="field-wrap"><label>结束<input type="datetime-local" value={reservationEnd} min={reservationStart || toInputValue(now)} onChange={(event) => { setReservationEnd(event.target.value); setIntervalErrors((current) => ({ ...current, endAt: undefined })) }} /></label>{intervalErrors.endAt && <span className="field-error" role="alert">{intervalErrors.endAt}</span>}</div></div>
-                            <button className="secondary-action" type="button" onClick={handleReservation} disabled={!reservationStart || !reservationEnd || selected.status !== 'available' || Boolean(actionBusy)}>创建预约</button>
+                            <h3 className="action-title"><Icon name="clock" size={18} />立即借用</h3>
+                            <div className="field-wrap"><label>归还期限<input type="datetime-local" aria-label="借用至" value={dueAt} min={toInputValue(now)} onChange={(event) => { setDueAt(event.target.value); setDueError(null) }} /></label>{dueError && <span className="field-error" role="alert">{dueError}</span>}</div>
+                            <button className="detail-action" type="button" onClick={handleBorrow} disabled={!dueAt || selected.status !== 'available' || selected.activeBorrow !== null || Boolean(actionBusy)} title={selected.activeBorrow ? '设备当前借出中，归还后才能再次借出' : undefined}><span>{actionBusy === 'borrow' ? '正在登记…' : '借用这件设备'}</span><Icon name="arrow" size={18} /></button>
+                            <div className="reservation-fields">
+                              <h3 className="action-title"><Icon name="calendar" size={18} />预约未来时段</h3>
+                              <div className="time-grid"><div className="field-wrap"><label>开始时间<input type="datetime-local" aria-label="开始" value={reservationStart} min={toInputValue(now)} onChange={(event) => { setReservationStart(event.target.value); setIntervalErrors((current) => ({ ...current, startAt: undefined })) }} /></label>{intervalErrors.startAt && <span className="field-error" role="alert">{intervalErrors.startAt}</span>}</div><div className="field-wrap"><label>结束时间<input type="datetime-local" aria-label="结束" value={reservationEnd} min={reservationStart || toInputValue(now)} onChange={(event) => { setReservationEnd(event.target.value); setIntervalErrors((current) => ({ ...current, endAt: undefined })) }} /></label>{intervalErrors.endAt && <span className="field-error" role="alert">{intervalErrors.endAt}</span>}</div></div>
+                              <button className="secondary-action" type="button" onClick={handleReservation} disabled={!reservationStart || !reservationEnd || selected.status !== 'available' || Boolean(actionBusy)}>{actionBusy === 'reserve' ? '正在创建…' : '创建预约'}</button>
+                            </div>
                             {feedback?.area === 'detail' && <p className={`action-feedback ${feedback.tone}`} role="status">{feedback.text}</p>}
                           </div>
                         ) : (
-                          <a className="detail-action" href="/auth/login">登录后借用或预约 <span>→</span></a>
+                          <a className="detail-action" href="/auth/login"><span>登录后借用或预约</span><Icon name="arrow" size={18} /></a>
                         )}
                         <p className="updated-at">最后更新 · {formatDate(selected.updatedAt)}</p>
                       </div>
@@ -619,7 +655,7 @@ function App() {
           </>
         ) : view === 'mine' ? (
           <section className="workspace-section">
-            <div className="section-heading"><div><h1>我的记录</h1><p className="lede">当前账号名下的借用、预约和逾期提醒。</p></div><button className="refresh-button" type="button" onClick={loadActivity} disabled={activityState === 'loading'}>↻ 刷新</button></div>
+            <div className="section-heading"><div><h1>我的记录</h1><p className="lede">当前账号名下的借用、预约和逾期提醒。</p></div><button className="refresh-button" type="button" onClick={loadActivity} disabled={activityState === 'loading'}><Icon name="refresh" size={17} />刷新</button></div>
             {feedback?.area === 'activity' && <p className={`workspace-feedback ${feedback.tone}`} role="status">{feedback.text}</p>}
             {activityState === 'loading' && <div className="state-panel loading-panel"><span className="loader" /><p>正在读取你的记录…</p></div>}
             {activityState === 'unauthenticated' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>需要登录</h3><p>只有服务端确认的成员身份才能查看本人记录。</p><a className="primary-button" href="/auth/login">登录 OODA</a></div>}
@@ -640,7 +676,7 @@ function App() {
           </section>
         ) : (
           <section className="workspace-section admin-workspace">
-            <div className="section-heading"><div><h1>管理工作台</h1><p className="lede">登记设备、维护生命周期状态、管理成员角色，并查看责任审计。</p></div><button className="refresh-button" type="button" onClick={loadAdmin} disabled={adminState === 'loading'}>↻ 刷新</button></div>
+            <div className="section-heading"><div><h1>管理工作台</h1><p className="lede">登记设备、维护生命周期状态、管理成员角色，并查看责任审计。</p></div><button className="refresh-button" type="button" onClick={loadAdmin} disabled={adminState === 'loading'}><Icon name="refresh" size={17} />刷新</button></div>
             {adminState === 'loading' && <div className="state-panel loading-panel"><span className="loader" /><p>正在读取管理数据…</p></div>}
             {adminState === 'forbidden' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>没有管理权限</h3><p>管理员权限由服务端会话确认，不能通过前端切换。</p></div>}
             {adminState === 'error' && <div className="state-panel error-panel"><span className="state-icon">!</span><h3>工作台暂时无法打开</h3><p>{apiMessage(error)}</p><button className="primary-button" type="button" onClick={loadAdmin}>重新加载</button></div>}
@@ -682,33 +718,31 @@ function App() {
         )}
       </main>
       {returnTarget && (
-        <div className="dialog-overlay" role="presentation" onClick={() => { if (!actionBusy) { setReturnTarget(null); setReturnNotes('') } }}>
-          <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="return-dialog-title" onClick={(event) => event.stopPropagation()}>
-            <h3 id="return-dialog-title">确认归还「{deviceName(devices, returnTarget.deviceId)}」？</h3>
-            <p className="dialog-note">归还后设备恢复可借用，借用记录转为已归还且不可撤销。如有损坏、配件缺失或保养需求，请在下方说明，管理员可在审计中追溯。</p>
-            <label className="dialog-field">归还说明（可选）
-              <textarea value={returnNotes} onChange={(event) => setReturnNotes(event.target.value)} placeholder="例如：镜头有轻微划痕，配件已齐全归还。" rows={3} />
-            </label>
-            <div className="dialog-actions">
-              <button className="secondary-action" type="button" onClick={() => { setReturnTarget(null); setReturnNotes('') }} disabled={Boolean(actionBusy)}>取消</button>
-              <button className="primary-button" type="button" onClick={confirmReturn} disabled={Boolean(actionBusy)}>{actionBusy ? '提交中…' : '确认归还'}</button>
-            </div>
+        <Modal titleId="return-dialog-title" onClose={() => { if (!actionBusy) { setReturnTarget(null); setReturnNotes('') } }}>
+          <span className="dialog-symbol"><Icon name="check" size={24} /></span>
+          <h2 id="return-dialog-title">确认归还「{deviceName(devices, returnTarget.deviceId)}」？</h2>
+          <p className="dialog-note">归还后设备恢复可借用，借用记录转为已归还且不可撤销。如有损坏、配件缺失或保养需求，请在下方说明，管理员可在审计中追溯。</p>
+          <label className="dialog-field">归还说明（可选）
+            <textarea value={returnNotes} onChange={(event) => setReturnNotes(event.target.value)} placeholder="例如：镜头有轻微划痕，配件已齐全归还。" rows={3} />
+          </label>
+          <div className="dialog-actions">
+            <button className="secondary-action" type="button" onClick={() => { setReturnTarget(null); setReturnNotes('') }} disabled={Boolean(actionBusy)}>取消</button>
+            <button className="primary-button" type="button" onClick={confirmReturn} disabled={Boolean(actionBusy)}>{actionBusy ? '提交中…' : '确认归还'}</button>
           </div>
-        </div>
+        </Modal>
       )}
       {archiveTarget && (
-        <div className="dialog-overlay" role="presentation" onClick={() => { if (!actionBusy) setArchiveTarget(null) }}>
-          <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="archive-dialog-title" onClick={(event) => event.stopPropagation()}>
-            <h3 id="archive-dialog-title">归档「{archiveTarget.name}」？</h3>
-            <p className="dialog-note">归档是终止状态：设备将退出可借用列表，之后不能再恢复为可借用或维修中。此操作会记录原因并写入审计，且不可撤销。</p>
-            <div className="dialog-actions">
-              <button className="secondary-action" type="button" onClick={() => setArchiveTarget(null)} disabled={Boolean(actionBusy)}>取消</button>
-              <button className="danger-button" type="button" onClick={handleUpdateDevice} disabled={Boolean(actionBusy)}>{actionBusy ? '提交中…' : '确认归档'}</button>
-            </div>
+        <Modal titleId="archive-dialog-title" onClose={() => { if (!actionBusy) setArchiveTarget(null) }}>
+          <span className="dialog-symbol danger"><Icon name="info" size={24} /></span>
+          <h2 id="archive-dialog-title">归档「{archiveTarget.name}」？</h2>
+          <p className="dialog-note">归档是终止状态：设备将退出可借用列表，之后不能再恢复为可借用或维修中。此操作会记录原因并写入审计，且不可撤销。</p>
+          <div className="dialog-actions">
+            <button className="secondary-action" type="button" onClick={() => setArchiveTarget(null)} disabled={Boolean(actionBusy)}>取消</button>
+            <button className="danger-button" type="button" onClick={handleUpdateDevice} disabled={Boolean(actionBusy)}>{actionBusy ? '提交中…' : '确认归档'}</button>
           </div>
-        </div>
+        </Modal>
       )}
-      <footer className="footer"><span>OODA · 工作室物资共享</span><span>设备状态由服务端实时计算</span></footer>
+      <footer className="footer"><span className="footer-brand"><BrandMark />OODA · 工作室设备共享</span><span><i />设备状态由服务端实时计算</span></footer>
     </div>
   )
 }

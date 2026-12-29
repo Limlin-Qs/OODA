@@ -2,7 +2,7 @@
 
 本文档约束在本仓库工作的 AI 代理与人类协作者。它记录工程事实、架构边界和工作规则；产品需求以 [PRD](docs/PRD.md) 为准，任务与验收状态以 [TASKS.md](TASKS.md) 为准，架构决策以 [docs/adr/](docs/adr/README.md) 为准。文档与代码冲突时按 §3 处理。
 
-> 最近核对：2026-12-29。lint、build、38 项单测、37 项真实 PostgreSQL 集成测试、3 项 Playwright E2E 全部复跑通过；迁移 0000–0007 在独立验收库 `ooda_it_20261229` 与 `ooda_e2e_20261229` 执行成功。真实浏览器登录/退出/重登、重叠预约 `409 conflict` 拒绝和管理工作台抽验通过。P1-011、P1-012、P1-013 仍为 `REVIEW`，待人工发布验收和生产配置确认，详见 TASKS.md。
+> 最近核对：2026-12-29。lint、build、40 项单测、40 项真实 PostgreSQL 集成测试、4 项 Playwright E2E 全部通过；迁移 0000–0007 在独立隔离库执行成功。OIDC 回调已覆盖多标签页独立状态、状态不匹配、过期与重放，失效回调返回应用内重新登录提示。P1-011、P1-012、P1-013 仍为 `REVIEW`，待人工发布验收和生产配置确认，详见 TASKS.md。
 
 ## 1. 当前事实（以代码为准）
 
@@ -15,7 +15,7 @@
 | 服务端 | Fastify 5 + TypeScript 模块化单体（`server/src/`：app、auth、domain、devices、borrows、reservations、audit、notifications）；`/healthz`；进程内逾期提醒 worker（60 秒周期，`FOR UPDATE SKIP LOCKED` 认领） |
 | 数据 | PostgreSQL + `server/migrations/` 版本化 SQL（0000–0007）：外键、CHECK、唯一索引、预约区间 GiST 排斥约束、审计只追加触发器、幂等键表；`npm run migrate` 使用版本表 + advisory lock，可重复执行 |
 | 身份 | 组织 OIDC（jose，授权码流程 + 登录状态表）+ HttpOnly 会话（不透明令牌，仅存 SHA-256 哈希，`SameSite=Lax`，生产加 `Secure`）；角色仅 `admin`/`member`；授权全部在服务端 |
-| 测试 | Vitest 单测 38 项（含前端 ui-rules 17 项、manage_member 权限规则）、真实 PostgreSQL 集成测试 37 项（含成员管理/管理员引导 11 项）、Playwright E2E 3 项（含管理员成员管理流程）——2026-12-29 全部复跑通过 |
+| 测试 | Vitest 单测 40 项（含前端 ui-rules 18 项、登录状态 Cookie 隔离）、真实 PostgreSQL 集成测试 40 项（含 OIDC 多标签页、状态不匹配、过期／重放与成员管理）、Playwright E2E 4 项（含失效回调 UI 与管理员成员管理流程）——2026-12-29 全部通过 |
 | 构建 | `npm run build` = `tsc -b && vite build`；`npm run build:server`；`npm run lint` = `eslint .`（2026-12-29 通过） |
 | 交付 | `ops/Dockerfile`、`ops/backup.sh`、`ops/restore.sh`、`ops/recovery-rehearsal.sh`、`docs/operations/release-recovery.md`；`.env.example` 无秘密；无 CI/CD |
 | Git | 已初始化（master）；提交由用户主导，代理不得自行提交、推送或改写历史 |

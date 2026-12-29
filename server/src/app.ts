@@ -6,7 +6,7 @@ import { OidcClient } from './auth/oidc.js'
 import {
   createOpaqueToken,
   hashOpaqueToken,
-  loginStateCookieName,
+  loginStateCookieNameFor,
   parseCookies,
   serializeCookie,
   sessionCookieName,
@@ -145,7 +145,7 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
     )
     reply.header(
       'Set-Cookie',
-      serializeCookie(loginStateCookieName, login.state, {
+      serializeCookie(loginStateCookieNameFor(login.state), login.state, {
         maxAge: 10 * 60,
         secure: secureCookies(),
       }),
@@ -157,29 +157,37 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
     Querystring: { code?: string; state?: string; error?: string }
   }>('/auth/callback', async (request, reply) => {
     if (request.query.error) {
-      return reply.code(400).send({ error: 'oidc_denied' })
+      return reply.redirect('/?auth_error=oidc_denied')
     }
     if (!dependencies.oidc || !dependencies.pool) {
       return unavailable(reply, 'OIDC and database configuration are required.')
     }
 
-    const cookies = parseCookies(request.headers.cookie)
-    if (!request.query.code || !request.query.state) {
-      return reply.code(400).send({ error: 'invalid_callback' })
+    const { code, state } = request.query
+    if (!code || !state) {
+      return reply.redirect('/?auth_error=invalid_callback')
     }
-    if (cookies.get(loginStateCookieName) !== request.query.state) {
-      return reply.code(400).send({ error: 'invalid_callback_state' })
+    const stateCookieName = loginStateCookieNameFor(state)
+    const cookies = parseCookies(request.headers.cookie)
+    if (cookies.get(stateCookieName) !== state) {
+      return reply.redirect('/?auth_error=invalid_callback_state')
     }
 
     const loginState = await withTransaction(dependencies.pool, (client) =>
-      consumeLoginState(client, request.query.state as string),
+      consumeLoginState(client, state),
     )
-    if (!loginState) return reply.code(400).send({ error: 'expired_callback' })
+    if (!loginState) {
+      reply.header(
+        'Set-Cookie',
+        serializeCookie(stateCookieName, '', {
+          maxAge: 0,
+          secure: secureCookies(),
+        }),
+      )
+      return reply.redirect('/?auth_error=expired_callback')
+    }
 
-    const identity = await dependencies.oidc.exchangeCode(
-      request.query.code,
-      loginState,
-    )
+    const identity = await dependencies.oidc.exchangeCode(code, loginState)
     const token = createOpaqueToken()
     const expiresAt = new Date(Date.now() + sessionTtlSeconds * 1000)
     await withTransaction(dependencies.pool, async (client) => {
@@ -196,7 +204,7 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
         maxAge: sessionTtlSeconds,
         secure: secureCookies(),
       }),
-      serializeCookie(loginStateCookieName, '', {
+      serializeCookie(stateCookieName, '', {
         maxAge: 0,
         secure: secureCookies(),
       }),

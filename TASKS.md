@@ -174,3 +174,4 @@ Gate 0 不属于三个功能阶段，但它是开始 Phase 1 编码的强制前�
 - 2026-11-12：P1-013 全部自动化证据补齐——lint/build、38 项单测、37 项真实 PostgreSQL 集成测试、3 项 E2E 复跑通过（`.test-postgres` 集群需在用户交互终端启动，代理环境无法启动 postgres 后端）。
 - 2026-12-29：技术复验通过——迁移 0000–0007 在独立验收库 `ooda_it_20261229` 与 `ooda_e2e_20261229` 执行成功；lint/build、38 项单测、37 项真实 PostgreSQL 集成测试、3 项 Playwright E2E 全部通过；真实浏览器登录/退出/重登、设备目录/我的记录/管理工作台抽验通过，重叠预约返回 `409 conflict`。仅有 Vitest `poolOptions` 弃用警告，不影响结果。P1-011、P1-012、P1-013 保持 `REVIEW`，不把技术复验等同于人工发布验收。
 - 下一步：用户完成人工发布门槛验收（含成员管理与新 UI）；部署负责人配置并确认生产 OIDC、HTTPS 反向代理和独立备份存储后，才能将 P1-011 标为 `VERIFIED`。
+- 2026-12-29：修复旧登录页与多标签页共用状态 Cookie 导致的 `invalid_callback_state`；每次登录使用独立 HttpOnly 状态 Cookie，保留回调匹配、一次性消费与过期校验，失效或重复回调返回应用内重新登录提示。lint/build、40 项单测、40 项真实 PostgreSQL 集成测试、4 项 Playwright E2E 全部通过；新增并发登录、状态不匹配、过期／重放及回调 UI 回归覆盖。仅有 Vitest `poolOptions` 弃用警告，不影响结果。P1-011、P1-012、P1-013 保持 `REVIEW`。

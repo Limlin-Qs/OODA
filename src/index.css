@@ -1,18 +1,30 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #16231f;
-  background: #f6faf7;
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Segoe UI", sans-serif;
+  color: #24372f;
+  background: #f3f6f4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * { box-sizing: border-box; }
 
-html { min-width: 320px; background: #f6faf7; }
+html { min-width: 320px; background: #f3f6f4; }
 
-body { margin: 0; min-width: 320px; min-height: 100vh; }
+body { margin: 0; min-width: 320px; min-height: 100dvh; }
 
-button, a { font: inherit; }
+button, input, select, textarea { font: inherit; }
 
-button { cursor: pointer; }
+button, select { cursor: pointer; }
+
+button:disabled, select:disabled { cursor: not-allowed; }
+
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [role="button"]:focus-visible {
+  outline: 3px solid #73a58f;
+  outline-offset: 3px;
+}
+
+::selection { background: #cde4d7; color: #173e2e; }
