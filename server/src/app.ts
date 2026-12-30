@@ -8,6 +8,7 @@ import {
   hashOpaqueToken,
   loginStateCookieNameFor,
   parseCookies,
+  reauthenticationCookieName,
   serializeCookie,
   sessionCookieName,
 } from './auth/session.js'
@@ -133,12 +134,16 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
 
   app.get('/healthz', async () => ({ status: 'ok' }))
 
-  app.get('/auth/login', async (_request, reply) => {
+  app.get('/auth/login', async (request, reply) => {
     if (!dependencies.oidc || !dependencies.pool) {
       return unavailable(reply, 'OIDC and database configuration are required.')
     }
 
-    const login = await dependencies.oidc.createLoginRequest()
+    const forceReauthentication =
+      parseCookies(request.headers.cookie).get(reauthenticationCookieName) === 'login'
+    const login = await dependencies.oidc.createLoginRequest(
+      forceReauthentication ? { prompt: 'login' } : {},
+    )
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000)
     await withTransaction(dependencies.pool, (client) =>
       saveLoginState(client, login, expiresAt),
@@ -208,6 +213,10 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
         maxAge: 0,
         secure: secureCookies(),
       }),
+      serializeCookie(reauthenticationCookieName, '', {
+        maxAge: 0,
+        secure: secureCookies(),
+      }),
     ])
     return reply.redirect('/')
   })
@@ -221,13 +230,15 @@ export function buildApp(dependencies: AppDependencies = {}): FastifyInstance {
         )
       }
     }
-    reply.header(
-      'Set-Cookie',
+    reply.header('Set-Cookie', [
       serializeCookie(sessionCookieName, '', {
         maxAge: 0,
         secure: secureCookies(),
       }),
-    )
+      serializeCookie(reauthenticationCookieName, 'login', {
+        secure: secureCookies(),
+      }),
+    ])
     return reply.code(204).send()
   })
 

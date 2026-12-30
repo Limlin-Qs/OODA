@@ -130,8 +130,10 @@ describe('protected member API', () => {
 
 function createFakeOidc() {
   const exchangedCodes: string[] = []
+  const loginPrompts: Array<'login' | undefined> = []
   const client = {
-    createLoginRequest: async (): Promise<LoginRequest> => {
+    createLoginRequest: async (options: { prompt?: 'login' } = {}): Promise<LoginRequest> => {
+      loginPrompts.push(options.prompt)
       const state = `login-${randomUUID()}`
       return {
         state,
@@ -148,11 +150,15 @@ function createFakeOidc() {
       }
     },
   } as unknown as OidcClient
-  return { client, exchangedCodes }
+  return { client, exchangedCodes, loginPrompts }
 }
 
-async function beginLogin(app: ReturnType<typeof buildApp>) {
-  const response = await app.inject({ method: 'GET', url: '/auth/login' })
+async function beginLogin(app: ReturnType<typeof buildApp>, cookie?: string) {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/auth/login',
+    ...(cookie ? { headers: { cookie } } : {}),
+  })
   const location = response.headers.location
   const setCookie = response.headers['set-cookie']
   if (response.statusCode !== 302 || !location || typeof setCookie !== 'string') {
@@ -259,6 +265,46 @@ describe('OIDC callback lifecycle', () => {
       [login.state],
     )
     expect(remaining.rowCount).toBe(0)
+    await app.close()
+  })
+
+  it('requires credentials once after logout without ending the provider session', async () => {
+    const oidc = createFakeOidc()
+    const app = buildApp({ pool, oidc: oidc.client })
+    const sessionCookie = await createAuthenticatedMember('member')
+    const logout = await app.inject({
+      method: 'POST',
+      url: '/auth/logout',
+      headers: { cookie: sessionCookie },
+    })
+    expect(logout.statusCode).toBe(204)
+
+    const rawLogoutCookies = logout.headers['set-cookie']
+    const logoutCookies = Array.isArray(rawLogoutCookies) ? rawLogoutCookies : []
+    expect(logoutCookies).toHaveLength(2)
+    const reauthenticationCookie = logoutCookies.find((cookie) =>
+      cookie.startsWith('ooda_reauth=login'),
+    )
+    expect(reauthenticationCookie).toContain('HttpOnly')
+
+    const login = await beginLogin(app, reauthenticationCookie?.split(';')[0])
+    expect(oidc.loginPrompts).toEqual(['login'])
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/auth/callback?code=reauthenticated-code&state=${encodeURIComponent(login.state)}`,
+      headers: { cookie: `${login.cookie}; ${reauthenticationCookie?.split(';')[0]}` },
+    })
+    expect(callback.statusCode).toBe(302)
+
+    const rawCallbackCookies = callback.headers['set-cookie']
+    const callbackCookies = Array.isArray(rawCallbackCookies) ? rawCallbackCookies : []
+    const clearedReauthenticationCookie = callbackCookies.find((cookie) =>
+      cookie.startsWith('ooda_reauth='),
+    )
+    expect(clearedReauthenticationCookie).toContain('Max-Age=0')
+
+    await beginLogin(app)
+    expect(oidc.loginPrompts).toEqual(['login', undefined])
     await app.close()
   })
 })

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 export const sessionCookieName = 'ooda_session'
 export const loginStateCookieName = 'ooda_login_state'
+export const reauthenticationCookieName = 'ooda_reauth'
 
 export function loginStateCookieNameFor(state: string): string {
   const stateHash = createHash('sha256').update(state).digest('hex')

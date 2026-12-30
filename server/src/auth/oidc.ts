@@ -83,7 +83,7 @@ export class OidcClient {
     return this.metadata
   }
 
-  async createLoginRequest(): Promise<LoginRequest> {
+  async createLoginRequest(options: { prompt?: 'login' } = {}): Promise<LoginRequest> {
     const metadata = await this.discover()
     const state = base64Url(randomBytes(32))
     const nonce = createNonce()
@@ -99,6 +99,7 @@ export class OidcClient {
       code_challenge: challenge,
       code_challenge_method: 'S256',
     }).toString()
+    if (options.prompt) url.searchParams.set('prompt', options.prompt)
 
     return {
       state,

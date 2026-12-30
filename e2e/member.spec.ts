@@ -46,4 +46,9 @@ test('authenticated member can borrow, return, reserve and log out through the r
   await expect(page.getByRole('button', { name: '退出登录' })).toHaveCount(0)
   const meAfterLogout = await page.request.get('/api/me')
   expect(meAfterLogout.status()).toBe(401)
+  const cookiesAfterLogout = await page.context().cookies()
+  expect(cookiesAfterLogout.find((cookie) => cookie.name === 'ooda_reauth')).toMatchObject({
+    value: 'login',
+    httpOnly: true,
+  })
 })
